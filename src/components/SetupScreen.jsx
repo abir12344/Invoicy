@@ -168,16 +168,20 @@ export default function SetupScreen() {
           </p>
           <ul className="oauth-steps">
             <li data-n="a">
-              <div><strong>Site URL</strong> — <span className="inline-code">http://localhost:5173</span></div>
+              <div>
+                <strong>Site URL</strong> — <span className="inline-code">https://abir12344.github.io/Invoicy/</span>
+                <br/><span style={{ fontSize: 12.5, color: C.text3 }}>Use the live GitHub Pages URL as the primary site URL.</span>
+              </div>
             </li>
             <li data-n="b">
-              <div><strong>Redirect URLs</strong> — add <span className="inline-code">http://localhost:5173/**</span><br/>
-              <span style={{ fontSize: 12.5, color: C.text3 }}>(The ** wildcard covers all paths including the OAuth callback.)</span></div>
+              <div>
+                <strong>Redirect URLs</strong> — add both:
+                <br/><span className="inline-code">https://abir12344.github.io/Invoicy/**</span>
+                <br/><span className="inline-code">http://localhost:5173/Invoicy/**</span>
+                <br/><span style={{ fontSize: 12.5, color: C.text3 }}>The first covers the live deployment; the second covers local dev. The ** wildcard covers all paths including OAuth callbacks.</span>
+              </div>
             </li>
           </ul>
-          <p style={{ marginTop: 14 }}>
-            When you deploy later, add your production URL here too (e.g. <span className="inline-code">https://yourdomain.com/**</span>).
-          </p>
         </Step>
 
         {/* Step 5 — Google OAuth */}

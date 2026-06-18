@@ -239,10 +239,12 @@ export default function AuthScreen() {
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        // Supabase redirects the browser here after the Google consent screen.
+        // BASE_URL is "/Invoicy/" in production (set in vite.config.js base),
+        // so this resolves to https://abir12344.github.io/Invoicy/ on GitHub
+        // Pages and http://localhost:5173/Invoicy/ in local dev.
         // Must also be listed under Authentication → URL Configuration →
         // Redirect URLs in your Supabase dashboard.
-        redirectTo: window.location.origin,
+        redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
       },
     });
     if (err) { setError(friendlyError(err)); setLoading(false); }
