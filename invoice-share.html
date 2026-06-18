@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Invoice INV-0042 — Studio Okonkwo</title>
+  <meta name="description" content="Invoice INV-0042 from Studio Okonkwo — $3,660.00 due 2 Jul 2026" />
+  <style>
+    /* Self-contained shareable invoice. Fonts load from Google Fonts when
+       online, with system fallbacks so it still reads well offline. */
+    @import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap');
+
+    :root {
+      --paper:#ffffff; --canvas:#e7e8ea; --ink:#1f2430; --ink2:#5b6472;
+      --ink3:#9aa1ad; --line:#e9eaee; --accent:#3f63b5;
+      --mono:'Geist Mono','SF Mono',ui-monospace,monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--canvas); color: var(--ink);
+      font-family: 'Geist', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-size: 13px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.006em; padding: 48px 20px 64px;
+    }
+    .mono { font-family: var(--mono); font-feature-settings: "tnum" 1; }
+
+    .paper {
+      max-width: 640px; margin: 0 auto; background: var(--paper);
+      border-radius: 8px; box-shadow: 0 1px 2px rgba(20,24,40,.06), 0 16px 44px rgba(20,24,40,.14);
+      padding: 56px 56px 48px;
+    }
+
+    .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 28px; margin-bottom: 36px; }
+    .from-name { font-size: 16px; font-weight: 600; margin-bottom: 5px; letter-spacing: -0.01em; }
+    .muted { color: var(--ink2); font-size: 12px; line-height: 1.6; }
+    .title { font-size: 24px; font-weight: 700; letter-spacing: .06em; color: var(--accent); text-align: right; margin-bottom: 14px; }
+    .meta { display: grid; grid-template-columns: auto auto; gap: 5px 16px; text-align: right; font-size: 12px; }
+    .meta dt { color: var(--ink2); margin: 0; }
+    .meta dd { margin: 0; }
+
+    .sec-lbl { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); margin-bottom: 7px; }
+    .billto { margin-bottom: 34px; }
+    .billto .name { font-weight: 600; margin-bottom: 3px; }
+
+    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+    th { font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3);
+         text-align: left; padding: 0 0 10px; border-bottom: 1.5px solid var(--ink); }
+    th.r { text-align: right; }
+    td { padding: 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+    td.r { text-align: right; white-space: nowrap; }
+    td.desc { padding-right: 16px; }
+
+    .tot { margin-left: auto; width: 280px; }
+    .tot-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 12.5px; }
+    .tot-row .l { color: var(--ink2); }
+    .grand { margin-top: 6px; padding-top: 13px; border-top: 1.5px solid var(--ink); }
+    .grand .l { font-weight: 600; font-size: 14px; color: var(--ink); }
+    .grand .v { font-weight: 700; font-size: 19px; }
+
+    .foot { margin-top: 38px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--ink2); line-height: 1.65; }
+
+    /* floating control — hidden when printing / saving to PDF */
+    .bar { position: fixed; top: 16px; right: 16px; display: flex; gap: 8px; }
+    .bar button { font: inherit; font-weight: 600; font-size: 12.5px; cursor: pointer;
+      border-radius: 8px; padding: 8px 14px; border: 1px solid var(--accent);
+      background: var(--accent); color: #fff; }
+    .bar button:focus-visible { outline: 2px solid #0a0a0b; outline-offset: 2px; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .paper { box-shadow: none; max-width: none; border-radius: 0; padding: 32px 0; }
+      .bar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar"><button onclick="window.print()">Print / Save as PDF</button></div>
+
+  <article class="paper">
+    <div class="head">
+      <div>
+        <div class="from-name">Studio Okonkwo</div>
+        <div class="muted">
+          Maya Okonkwo<br />
+          12 Bethnal Green Road<br />
+          London E1 6GG<br />
+          United Kingdom<br />
+          maya@studiookonkwo.com
+        </div>
+      </div>
+      <div style="min-width:180px">
+        <div class="title">INVOICE</div>
+        <dl class="meta">
+          <dt>No.</dt><dd class="mono">INV-0042</dd>
+          <dt>Issued</dt><dd class="mono">18 Jun 2026</dd>
+          <dt>Due</dt><dd class="mono">2 Jul 2026</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="billto">
+      <div class="sec-lbl">Bill to</div>
+      <div class="name">Acme Studio</div>
+      <div class="muted">billing@acmestudio.co</div>
+      <div class="muted">
+        Acme Studio Ltd<br />
+        48 Rivington Street<br />
+        London EC2A 3LZ<br />
+        United Kingdom
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Description</th>
+          <th class="r">Qty</th>
+          <th class="r">Rate</th>
+          <th class="r">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="desc">Brand identity — logo, wordmark &amp; color system</td>
+          <td class="r mono">1</td>
+          <td class="r mono">$2,400.00</td>
+          <td class="r mono">$2,400.00</td>
+        </tr>
+        <tr>
+          <td class="desc">Social media template kit (12 layouts)</td>
+          <td class="r mono">12</td>
+          <td class="r mono">$65.00</td>
+          <td class="r mono">$780.00</td>
+        </tr>
+        <tr>
+          <td class="desc">Brand guidelines PDF</td>
+          <td class="r mono">1</td>
+          <td class="r mono">$480.00</td>
+          <td class="r mono">$480.00</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="tot">
+      <div class="tot-row"><span class="l">Subtotal</span><span class="v mono">$3,660.00</span></div>
+      <div class="tot-row"><span class="l">Tax (0%)</span><span class="v mono">$0.00</span></div>
+      <div class="tot-row grand"><span class="l">Total due</span><span class="v mono">$3,660.00</span></div>
+    </div>
+
+    <div class="foot">
+      Payment due by 2 Jul 2026. Thank you for your business.
+    </div>
+  </article>
+</body>
+</html>
