@@ -190,7 +190,12 @@ export default function AuthScreen() {
 
     const { error: err } = await supabase.auth.signInWithOtp({
       email: email.trim().toLowerCase(),
-      options: { shouldCreateUser: true },
+      options: {
+        shouldCreateUser: true,
+        // Explicit redirect prevents Supabase from using its dashboard Site URL,
+        // which may not include the /Invoicy/ subpath needed for GitHub Pages.
+        emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
+      },
     });
 
     if (err) {
@@ -226,7 +231,10 @@ export default function AuthScreen() {
     clearError();
     const { error: err } = await supabase.auth.signInWithOtp({
       email: email.trim().toLowerCase(),
-      options: { shouldCreateUser: true },
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
+      },
     });
     if (err) setError(friendlyError(err));
     else setOtp("");
