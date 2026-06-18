@@ -1,0 +1,15 @@
+# env — never commit real credentials
+.env
+.env.local
+.env.*.local
+
+# build output
+dist/
+dist-ssr/
+
+# dependencies
+node_modules/
+
+# editor
+.DS_Store
+*.local
