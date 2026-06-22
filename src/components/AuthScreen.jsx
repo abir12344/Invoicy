@@ -192,9 +192,11 @@ export default function AuthScreen() {
       email: email.trim().toLowerCase(),
       options: {
         shouldCreateUser: true,
-        // Explicit redirect prevents Supabase from using its dashboard Site URL,
-        // which may not include the /Invoicy/ subpath needed for GitHub Pages.
-        emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
+        // Use a hardcoded path instead of import.meta.env.BASE_URL:
+        // vite-plugin-singlefile overrides Vite's base to "./" at build time,
+        // so BASE_URL compiles to "./" and produces https://abir12344.github.io./
+        // (resolves to the root) instead of https://abir12344.github.io/Invoicy/.
+        emailRedirectTo: `${window.location.origin}/Invoicy/`,
       },
     });
 
@@ -233,7 +235,7 @@ export default function AuthScreen() {
       email: email.trim().toLowerCase(),
       options: {
         shouldCreateUser: true,
-        emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
+        emailRedirectTo: `${window.location.origin}/Invoicy/`,
       },
     });
     if (err) setError(friendlyError(err));
@@ -247,12 +249,9 @@ export default function AuthScreen() {
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        // BASE_URL is "/Invoicy/" in production (set in vite.config.js base),
-        // so this resolves to https://abir12344.github.io/Invoicy/ on GitHub
-        // Pages and http://localhost:5173/Invoicy/ in local dev.
-        // Must also be listed under Authentication → URL Configuration →
+        // Must be listed under Authentication → URL Configuration →
         // Redirect URLs in your Supabase dashboard.
-        redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
+        redirectTo: `${window.location.origin}/Invoicy/`,
       },
     });
     if (err) { setError(friendlyError(err)); setLoading(false); }
