@@ -20,25 +20,22 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!isConfigured || !supabase) { setLoading(false); return; }
 
-    // Rehydrate from an existing session on mount.
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const u = session?.user ?? null;
-      setUser(u);
-      if (u) {
-        fetchProfile(u.id).finally(() => setLoading(false));
-      } else {
-        setLoading(false);
-      }
-    });
+    // onAuthStateChange fires INITIAL_SESSION immediately on subscription,
+    // so we don't need a separate getSession() call. Using a single source
+    // of truth avoids the race where an early SIGNED_OUT event beats the
+    // getSession() promise resolution and shows the auth screen incorrectly.
+    let didInit = false;
 
-    // React to sign-in / sign-out events (including OAuth redirects).
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       const u = session?.user ?? null;
       setUser(u);
       if (u) {
-        fetchProfile(u.id);
+        fetchProfile(u.id).finally(() => {
+          if (!didInit) { didInit = true; setLoading(false); }
+        });
       } else {
         setProfile(null);
+        if (!didInit) { didInit = true; setLoading(false); }
       }
     });
 

@@ -28,6 +28,7 @@ export const supabase = isConfigured
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: true,
+        storage: typeof window !== "undefined" ? window.localStorage : undefined,
       },
     })
   : null;

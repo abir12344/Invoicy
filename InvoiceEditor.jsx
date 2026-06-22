@@ -1070,14 +1070,14 @@ function CreateScreen({ initial, isEdit, sender, onCancel, onSaveDraft, onReques
               <h2 id="items-h" className="sr-only">Line items</h2>
               <table className="tbl">
                 <caption className="sr-only">Invoice line items</caption>
-                <thead><tr><th style={{ width: "auto" }}>Description</th><th className="r" style={{ width: 64 }}>Qty</th><th className="r" style={{ width: 96 }}>Rate</th><th className="r" style={{ width: 104 }}>Amount</th><th style={{ width: 36 }}><span className="sr-only">Remove</span></th></tr></thead>
+                <thead><tr><th style={{ width: "auto" }}>Description</th><th className="r" style={{ width: 64 }}>Qty</th><th className="r" style={{ width: 96 }}>Unit price</th><th className="r" style={{ width: 104 }}>Amount</th><th style={{ width: 36 }}><span className="sr-only">Remove</span></th></tr></thead>
                 <tbody>
                   {items.map((it, i) => (
                     <tr className="item" key={it.id}>
                       <td><input className="cell" aria-label={`Line ${i+1} description`} value={it.desc} placeholder="What did you do?" onChange={(e) => updateItem(it.id, "desc", e.target.value)} /></td>
                       <td><input className="cell r mono" aria-label={`Line ${i+1} quantity`} inputMode="decimal" value={it.qty} onChange={(e) => updateItem(it.id, "qty", e.target.value)} /></td>
-                      <td><input className="cell r mono" aria-label={`Line ${i+1} rate`} inputMode="decimal" value={it.rate} placeholder="0.00" onChange={(e) => updateItem(it.id, "rate", e.target.value)} /></td>
-                      <td className="amt mono" aria-label={`Line ${i+1} amount`}>{money(num(it.qty) * num(it.rate))}</td>
+                      <td><input className="cell r mono" aria-label={`Line ${i+1} unit price`} inputMode="decimal" value={it.rate} placeholder="0.00" onChange={(e) => updateItem(it.id, "rate", e.target.value)} /></td>
+                      <td><input className="cell r mono" aria-label={`Line ${i+1} amount`} inputMode="decimal" value={num(it.qty) <= 1 ? it.rate : String(num(it.qty) * num(it.rate) || "")} placeholder="0.00" onFocus={(e) => e.target.select()} onChange={(e) => { const val = e.target.value; const qty = num(it.qty); if (qty <= 1) { updateItem(it.id, "rate", val); } else { const parsed = parseFloat(val); updateItem(it.id, "rate", isNaN(parsed) ? "" : String(parsed / qty)); } }} /></td>
                       <td><button className="del" onClick={() => removeItem(it.id)} aria-label={`Remove line ${i+1}`}><Trash2 size={15} strokeWidth={2} /></button></td>
                     </tr>
                   ))}
