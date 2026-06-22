@@ -17,6 +17,7 @@
 
 import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { useAuth } from "./src/context/AuthContext.jsx";
+import { supabase } from "./src/lib/supabase.js";
 import {
   Plus, Trash2, Send, Check, FileText, Download, ExternalLink, ArrowLeft,
   Eye, CheckCircle2, AlertCircle, Clock, Bell, ChevronRight, X, Receipt,
@@ -328,25 +329,42 @@ const avatar = (name) => {
 const esc = (s) => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const nl2br = (s) => esc(s).split("\n").filter(Boolean).join("<br />");
 
-// SENDER is now derived from the authenticated user's profile — see InvoiceEditor().
+// ── Supabase row ↔ app invoice ───────────────────────────────────────────────
+const rowToInvoice = (row) => ({
+  id: row.id, number: row.number, status: row.status,
+  issue: row.issue_date, due: row.due_date,
+  client: { name: row.client_name, email: row.client_email, address: row.client_address },
+  taxRate: row.tax_rate, items: row.items || [], history: row.history || [],
+});
+const invoiceToRow = (inv, userId) => ({
+  id: inv.id, user_id: userId, number: inv.number, status: inv.status,
+  issue_date: inv.issue, due_date: inv.due,
+  client_name: inv.client.name, client_email: inv.client.email, client_address: inv.client.address,
+  tax_rate: inv.taxRate, items: inv.items, history: inv.history,
+});
 
-// monthly chart series — illustrative sample data (no backend)
-const MONTHLY = [
-  { m: "Feb", invoiced: 6100, paid: 5200 },
-  { m: "Mar", invoiced: 8400, paid: 7600 },
-  { m: "Apr", invoiced: 5460, paid: 5000 },
-  { m: "May", invoiced: 9200, paid: 6800 },
-  { m: "Jun", invoiced: 7847, paid: 4630 },
-  { m: "Jul", invoiced: 6890, paid: 6200 },
-];
-
-// older settled payments — dummy history so the Payments page looks lived-in
-const DUMMY_PAYMENTS = [
-  { id: "pay-31", client: "Acme Studio", number: "INV-0031", method: "Bank transfer", date: "2026-05-02", amount: 1450 },
-  { id: "pay-29", client: "Northwind Co.", number: "INV-0029", method: "Card", date: "2026-04-18", amount: 2100 },
-  { id: "pay-26", client: "Lumen Agency", number: "INV-0026", method: "Bank transfer", date: "2026-03-22", amount: 3200 },
-  { id: "pay-24", client: "Bright Labs", number: "INV-0024", method: "PayPal", date: "2026-03-09", amount: 1750 },
-];
+// Computes monthly invoiced/paid totals from real invoice data (last 6 months).
+function computeMonthly(invoices) {
+  if (!invoices.length) return [];
+  const map = new Map();
+  invoices.forEach((inv) => {
+    if (!inv.issue) return;
+    const mk = inv.issue.slice(0, 7);
+    if (!map.has(mk)) map.set(mk, { invoiced: 0, paid: 0 });
+    const t = calc(inv).total;
+    map.get(mk).invoiced += t;
+    if (inv.status === "paid") {
+      const pe = inv.history.find((h) => h.s === "paid");
+      const pm = (pe?.date || inv.due || inv.issue).slice(0, 7);
+      if (!map.has(pm)) map.set(pm, { invoiced: 0, paid: 0 });
+      map.get(pm).paid += t;
+    }
+  });
+  return [...map.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-6)
+    .map(([mk, d]) => ({ m: MONTHS[parseInt(mk.slice(5)) - 1], invoiced: d.invoiced, paid: d.paid }));
+}
 
 const TITLES = {
   dashboard: { t: "Dashboard", s: "Here’s how your invoicing is going." },
@@ -356,33 +374,6 @@ const TITLES = {
   reports: { t: "Reports", s: "Trends across your invoicing." },
 };
 
-// ── seed store ──────────────────────────────────────────────────────────────
-const SEED = [
-  { id: "i42", number: "INV-0042", status: "draft", issue: "2026-06-18", due: "2026-07-02",
-    client: { name: "Acme Studio", email: "billing@acmestudio.co", address: "Acme Studio Ltd\n48 Rivington Street\nLondon EC2A 3LZ\nUnited Kingdom" }, taxRate: "0",
-    items: [ { id: 1, desc: "Brand identity — logo, wordmark & color system", qty: "1", rate: "2400" }, { id: 2, desc: "Social media template kit (12 layouts)", qty: "12", rate: "65" }, { id: 3, desc: "Brand guidelines PDF", qty: "1", rate: "480" } ],
-    history: [ { s: "draft", label: "Created", date: "2026-06-18" } ] },
-  { id: "i41", number: "INV-0041", status: "sent", issue: "2026-06-12", due: "2026-06-26",
-    client: { name: "Northwind Co.", email: "ap@northwind.co", address: "Northwind Co.\n7 Cardaff Street\nManchester M1 2WD\nUnited Kingdom" }, taxRate: "0",
-    items: [ { id: 1, desc: "Website copywriting (8 pages)", qty: "8", rate: "150" } ],
-    history: [ { s: "draft", label: "Created", date: "2026-06-12" }, { s: "sent", label: "Sent", date: "2026-06-12" } ] },
-  { id: "i40", number: "INV-0040", status: "viewed", issue: "2026-06-08", due: "2026-06-22",
-    client: { name: "Bright Labs", email: "finance@brightlabs.io", address: "Bright Labs Inc.\n200 Mission Street\nSan Francisco CA 94105\nUSA" }, taxRate: "0",
-    items: [ { id: 1, desc: "UX audit & usability report", qty: "1", rate: "2450" } ],
-    history: [ { s: "draft", label: "Created", date: "2026-06-08" }, { s: "sent", label: "Sent", date: "2026-06-08" }, { s: "viewed", label: "Viewed by client", date: "2026-06-10" } ] },
-  { id: "i39", number: "INV-0039", status: "overdue", issue: "2026-05-20", due: "2026-06-03",
-    client: { name: "Harbor & Co.", email: "accounts@harborandco.com", address: "Harbor & Co.\n14 Quay Road\nBristol BS1 4RN\nUnited Kingdom" }, taxRate: "0",
-    items: [ { id: 1, desc: "Logo design & 3 concepts", qty: "1", rate: "980" } ],
-    history: [ { s: "draft", label: "Created", date: "2026-05-20" }, { s: "sent", label: "Sent", date: "2026-05-20" }, { s: "viewed", label: "Viewed by client", date: "2026-05-22" }, { s: "overdue", label: "Became overdue", date: "2026-06-04" } ] },
-  { id: "i38", number: "INV-0038", status: "paid", issue: "2026-05-15", due: "2026-05-29",
-    client: { name: "Meadow Studio", email: "hello@meadow.studio", address: "Meadow Studio\n5 Park Lane\nLeeds LS1 5DL\nUnited Kingdom" }, taxRate: "0",
-    items: [ { id: 1, desc: "Brand consultation (5 hrs)", qty: "5", rate: "120" }, { id: 2, desc: "Style tiles & moodboard", qty: "1", rate: "1150" } ],
-    history: [ { s: "draft", label: "Created", date: "2026-05-15" }, { s: "sent", label: "Sent", date: "2026-05-15" }, { s: "viewed", label: "Viewed by client", date: "2026-05-16" }, { s: "paid", label: "Paid", date: "2026-05-27" } ] },
-  { id: "i37", number: "INV-0037", status: "paid", issue: "2026-04-30", due: "2026-05-14",
-    client: { name: "Lumen Agency", email: "billing@lumen.agency", address: "Lumen Agency\n88 Broadway\nNew York NY 10004\nUSA" }, taxRate: "0",
-    items: [ { id: 1, desc: "Marketing site design (6 sections)", qty: "1", rate: "3200" } ],
-    history: [ { s: "draft", label: "Created", date: "2026-04-30" }, { s: "sent", label: "Sent", date: "2026-04-30" }, { s: "paid", label: "Paid", date: "2026-05-10" } ] },
-];
 
 const OUTSTANDING = ["sent", "viewed", "overdue"];
 const PRIORITY = { overdue: 0, viewed: 1, sent: 2, draft: 3, paid: 4 };
@@ -457,10 +448,15 @@ export default function InvoiceEditor() {
     address: profile?.business_address    || "",
   };
 
-  const [invoices, setInvoices] = useState(SEED);
+  const [invoices, setInvoices] = useState([]);
+  const [invLoading, setInvLoading] = useState(true);
   const [route, setRoute] = useState({ name: "home" });
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState(null);
+
+  // Always-current ref so callbacks don't go stale.
+  const invoicesRef = React.useRef([]);
+  useEffect(() => { invoicesRef.current = invoices; }, [invoices]);
 
   const flash = useCallback((msg) => { setToast(msg); window.clearTimeout(flash._t); flash._t = window.setTimeout(() => setToast(null), 2800); }, []);
 
@@ -470,23 +466,53 @@ export default function InvoiceEditor() {
     return () => window.removeEventListener("keydown", onKey);
   }, [modal]);
 
+  // Load invoices from Supabase on mount.
+  useEffect(() => {
+    if (!supabase || !user) { setInvLoading(false); return; }
+    supabase
+      .from("invoices")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .then(({ data, error }) => {
+        if (!error && data) setInvoices(data.map(rowToInvoice));
+        setInvLoading(false);
+      });
+  }, [user]);
+
+  const persistInvoice = useCallback((inv) => {
+    if (!supabase || !user) return;
+    supabase
+      .from("invoices")
+      .upsert(invoiceToRow(inv, user.id))
+      .then(({ error }) => { if (error) console.error("[invoices] save failed:", error.message); });
+  }, [user]);
+
   const nextNumber = useMemo(() => {
-    const max = invoices.reduce((m, i) => { const n = parseInt((i.number || "").replace(/\D/g, ""), 10); return isFinite(n) ? Math.max(m, n) : m; }, 0);
-    return "INV-" + String(max + 1).padStart(4, "0");
-  }, [invoices]);
+    const prefix = profile?.invoice_number_prefix || "INV-";
+    const start = (profile?.starting_invoice_number || 1) - 1;
+    const max = invoices.reduce((m, i) => { const n = parseInt((i.number || "").replace(/\D/g, ""), 10); return isFinite(n) ? Math.max(m, n) : m; }, start);
+    return prefix + String(max + 1).padStart(4, "0");
+  }, [invoices, profile]);
 
   const getInvoice = (id) => invoices.find((i) => i.id === id);
 
-  const upsert = useCallback((data, status, newHistory) => {
-    let id = data.id;
-    setInvoices((prev) => {
-      const exists = prev.some((i) => i.id === data.id);
-      if (exists) return prev.map((i) => i.id === data.id ? { ...i, ...data, status, history: newHistory ? [...i.history, ...newHistory] : i.history } : i);
-      id = data.id || ("i" + Date.now());
-      return [{ ...data, id, status, history: newHistory || [{ s: "draft", label: "Created", date: todayISO() }] }, ...prev];
-    });
-    return id;
-  }, []);
+  const upsert = useCallback((data, status, newHistoryEntries) => {
+    const prev = invoicesRef.current;
+    const existing = prev.find((i) => i.id === data.id);
+    let finalInv;
+    if (existing) {
+      finalInv = { ...existing, ...data, status, history: newHistoryEntries ? [...existing.history, ...newHistoryEntries] : existing.history };
+    } else {
+      const id = data.id || crypto.randomUUID();
+      finalInv = { ...data, id, status, history: newHistoryEntries || [{ s: "draft", label: "Created", date: todayISO() }] };
+    }
+    setInvoices((p) => p.some((i) => i.id === finalInv.id)
+      ? p.map((i) => i.id === finalInv.id ? finalInv : i)
+      : [finalInv, ...p]);
+    persistInvoice(finalInv);
+    return finalInv.id;
+  }, [persistInvoice]);
 
   const saveDraft = (data) => { upsert(data, "draft"); setRoute({ name: "home" }); flash("Draft saved"); };
   const requestSend = (data) => setModal({ type: "presend", data });
@@ -508,23 +534,32 @@ export default function InvoiceEditor() {
   const confirmReminder = (id) => {
     setModal({ type: "sending", label: "Sending reminder…" });
     window.setTimeout(() => {
-      setInvoices((prev) => prev.map((i) => i.id === id ? { ...i, history: [...i.history, { s: i.status, label: "Reminder sent", date: todayISO() }] } : i));
+      const inv = invoicesRef.current.find((i) => i.id === id);
+      if (inv) {
+        const updated = { ...inv, history: [...inv.history, { s: inv.status, label: "Reminder sent", date: todayISO() }] };
+        setInvoices((p) => p.map((i) => i.id === id ? updated : i));
+        persistInvoice(updated);
+      }
       setModal(null); flash("Reminder sent");
     }, 1100);
   };
 
   const markPaid = (id) => setModal({ type: "markpaid", id, date: todayISO() });
   const confirmPaid = (id, date) => {
-    setInvoices((prev) => prev.map((i) => i.id === id ? { ...i, status: "paid", history: [...i.history, { s: "paid", label: "Paid", date }] } : i));
+    const inv = invoicesRef.current.find((i) => i.id === id);
+    if (!inv) return;
+    const updated = { ...inv, status: "paid", history: [...inv.history, { s: "paid", label: "Paid", date }] };
+    setInvoices((p) => p.map((i) => i.id === id ? updated : i));
+    persistInvoice(updated);
     setModal(null); flash("Payment recorded");
   };
 
   let screen;
   if (route.name === "home") {
-    screen = <Dashboard invoices={invoices} sender={SENDER} onOpen={(id) => setRoute({ name: "detail", id })} onNew={() => setRoute({ name: "create", editId: null })} onExport={() => { exportCSV(invoices); flash("Invoices exported (CSV)"); }} onSoon={(l) => flash(`${l} isn’t in this prototype yet`)} onSignOut={signOut} />;
+    screen = <Dashboard invoices={invoices} loading={invLoading} sender={SENDER} onOpen={(id) => setRoute({ name: "detail", id })} onNew={() => setRoute({ name: "create", editId: null })} onExport={() => { exportCSV(invoices); flash("Invoices exported (CSV)"); }} onSoon={(l) => flash(`${l} isn’t in this prototype yet`)} onSignOut={signOut} />;
   } else if (route.name === "create") {
     const editing = route.editId ? getInvoice(route.editId) : null;
-    const initial = editing || { id: "i" + Date.now(), number: nextNumber, issue: todayISO(), due: addDays(todayISO(), 14), client: { name: "", email: "", address: "" }, taxRate: "0", items: [{ id: 1, desc: "", qty: "1", rate: "" }] };
+    const initial = editing || { id: crypto.randomUUID(), number: nextNumber, issue: todayISO(), due: addDays(todayISO(), 14), client: { name: "", email: "", address: "" }, taxRate: "0", items: [{ id: 1, desc: "", qty: "1", rate: "" }] };
     screen = <CreateScreen key={initial.id} initial={initial} isEdit={!!editing} sender={SENDER} onCancel={() => setRoute({ name: "home" })} onSaveDraft={saveDraft} onRequestSend={requestSend} />;
   } else if (route.name === "detail") {
     const inv = getInvoice(route.id);
@@ -565,7 +600,7 @@ function Avatar({ name, size }) {
 // ════════════════════════════════════════════════════════════════════════════
 // DASHBOARD (sidebar + KPIs + charts + table)
 // ════════════════════════════════════════════════════════════════════════════
-function Dashboard({ invoices, onOpen, onNew, onExport, onSoon, onSignOut, sender }) {
+function Dashboard({ invoices, loading, onOpen, onNew, onExport, onSoon, onSignOut, sender }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [rangeKey, setRangeKey] = useState("30d");
@@ -630,16 +665,18 @@ function Dashboard({ invoices, onOpen, onNew, onExport, onSoon, onSignOut, sende
     return [...map.values()].filter((c) => !needle || `${c.name} ${c.email}`.toLowerCase().includes(needle)).sort((a, b) => b.billed - a.billed);
   }, [invoices, q]);
 
-  // Payments — paid invoices + dummy history, newest first
-  const payments = useMemo(() => {
-    const fromInv = invoices.filter((i) => i.status === "paid").map((i) => {
+  // Payments — paid invoices only, newest first
+  const payments = useMemo(() => invoices
+    .filter((i) => i.status === "paid")
+    .map((i) => {
       const p = i.history.find((h) => h.s === "paid");
       return { id: "pi-" + i.id, client: i.client.name, number: i.number, method: "Bank transfer", date: p ? p.date : i.due, amount: calc(i).total };
-    });
-    return [...fromInv, ...DUMMY_PAYMENTS].sort((a, b) => (a.date < b.date ? 1 : -1));
-  }, [invoices]);
+    })
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+  , [invoices]);
 
-  const chartMax = Math.max(...MONTHLY.map((d) => Math.max(d.invoiced, d.paid)));
+  const monthly = useMemo(() => computeMonthly(invoices), [invoices]);
+  const chartMax = monthly.length ? Math.max(...monthly.map((d) => Math.max(d.invoiced, d.paid)), 1) : 0;
 
   const NAV_MAIN = [
     { Icon: LayoutDashboard, label: "Dashboard", view: "dashboard" },
@@ -711,7 +748,20 @@ function Dashboard({ invoices, onOpen, onNew, onExport, onSoon, onSignOut, sende
         </div>
 
         <div className="content fade" key={view}>
-          {(view === "dashboard" || view === "reports") && (<>
+          {loading ? (
+            <div style={{ display: "grid", placeItems: "center", minHeight: 280 }}>
+              <div className="spinner" role="status" aria-label="Loading your invoices…" />
+            </div>
+          ) : null}
+          {!loading && (view === "dashboard" || view === "reports") && invoices.length === 0 && (
+            <div className="empty" style={{ paddingTop: 80 }}>
+              <div className="ico"><Receipt size={26} strokeWidth={1.75} /></div>
+              <h3>No invoices yet</h3>
+              <p>Create your first invoice and start tracking what you're owed.</p>
+              <button className="btn btn-primary" onClick={onNew}><Plus size={17} strokeWidth={2.5} />Create invoice</button>
+            </div>
+          )}
+          {!loading && (view === "dashboard" || view === "reports") && invoices.length > 0 && (<>
           <div className="range-note">
             {cur.count ? <>Showing <strong>{cur.count}</strong> invoice{cur.count === 1 ? "" : "s"} from {rangeLabel.toLowerCase()}.</> : <>No invoices in {rangeLabel.toLowerCase()}.</>}
           </div>
@@ -741,8 +791,10 @@ function Dashboard({ invoices, onOpen, onNew, onExport, onSoon, onSignOut, sende
                 </div>
               </div>
               <div className="bars" role="img" aria-label="Monthly invoiced versus paid amounts">
-                {MONTHLY.map((d, i) => (
-                  <div className={"bcol" + (i === MONTHLY.length - 1 ? " active" : "")} key={d.m}>
+                {monthly.length === 0 ? (
+                  <div style={{ display: "grid", placeItems: "center", width: "100%", color: C.text3, fontWeight: 600, fontSize: 13 }}>No data yet</div>
+                ) : monthly.map((d, i) => (
+                  <div className={"bcol" + (i === monthly.length - 1 ? " active" : "")} key={d.m}>
                     <div className="bgrp">
                       <div className="bseg" style={{ height: `${(d.invoiced / chartMax) * 100}%`, background: C.forest }} title={`${d.m} · Invoiced ${money0(d.invoiced)}`} />
                       <div className="bseg" style={{ height: `${(d.paid / chartMax) * 100}%`, background: C.accent }} title={`${d.m} · Paid ${money0(d.paid)}`} />
@@ -776,7 +828,7 @@ function Dashboard({ invoices, onOpen, onNew, onExport, onSoon, onSignOut, sende
 
           </>)}
 
-          {(view === "dashboard" || view === "invoices") && (
+          {!loading && (view === "dashboard" || view === "invoices") && (
           <div className="tcard">
             <div className="tcard-top">
               <h3>{view === "invoices" ? "All invoices" : "Recent invoices"}</h3>
@@ -796,7 +848,9 @@ function Dashboard({ invoices, onOpen, onNew, onExport, onSoon, onSignOut, sende
               </tr></thead>
               <tbody>
                 {list.length === 0 ? (
-                  <tr className="empty-row"><td colSpan={7}>No invoices match your search.</td></tr>
+                  invoices.length === 0
+                    ? <tr className="empty-row"><td colSpan={7}><button onClick={onNew} style={{ background: "none", border: 0, color: C.forest, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit" }}>Create your first invoice →</button></td></tr>
+                    : <tr className="empty-row"><td colSpan={7}>No invoices match your search.</td></tr>
                 ) : list.map((inv) => {
                   const overdueDays = inv.status === "overdue" ? daysBetween(inv.due, todayISO()) : 0;
                   return (

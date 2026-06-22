@@ -105,6 +105,38 @@ create policy "logos: public read"
   on storage.objects for select
   using (bucket_id = 'logos');
 
+-- ── 3b. INVOICES ────────────────────────────────────────────────────────────
+create table if not exists public.invoices (
+  id             uuid        default gen_random_uuid() primary key,
+  user_id        uuid        references public.profiles(id) on delete cascade not null,
+  number         text        not null default '',
+  status         text        not null default 'draft',
+  issue_date     date,
+  due_date       date,
+  client_name    text        not null default '',
+  client_email   text        not null default '',
+  client_address text        not null default '',
+  tax_rate       text        not null default '0',
+  items          jsonb       not null default '[]',
+  history        jsonb       not null default '[]',
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+
+alter table public.invoices enable row level security;
+
+create policy "invoices: owner select"
+  on public.invoices for select using (auth.uid() = user_id);
+
+create policy "invoices: owner insert"
+  on public.invoices for insert with check (auth.uid() = user_id);
+
+create policy "invoices: owner update"
+  on public.invoices for update using (auth.uid() = user_id);
+
+create policy "invoices: owner delete"
+  on public.invoices for delete using (auth.uid() = user_id);
+
 -- ── 5. AUTO-UPDATE updated_at ────────────────────────────────────────────────
 create or replace function public.set_updated_at()
 returns trigger language plpgsql as $$
@@ -120,6 +152,10 @@ create or replace trigger profiles_updated_at
 
 create or replace trigger clients_updated_at
   before update on public.clients
+  for each row execute procedure public.set_updated_at();
+
+create or replace trigger invoices_updated_at
+  before update on public.invoices
   for each row execute procedure public.set_updated_at();
 
 -- ── 6. AUTH TRIGGER — create blank profile row on signup ────────────────────
